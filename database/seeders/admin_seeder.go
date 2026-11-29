@@ -1,6 +1,7 @@
 package seeders
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/goravel/framework/facades"
@@ -73,19 +74,31 @@ func (s *AdminSeeder) Run() error {
 			Nickname: "开发者管理员",
 			Status:   1,
 		}
-		_ = facades.Orm().Query().Table("admins").Create(adminToMap(developerAdmin.Username, developerAdmin.Password, developerAdmin.Nickname))
-		_ = facades.Orm().Query().Where("username", "developer").First(&developerAdmin)
+		if err := facades.Orm().Query().Table("admins").Create(adminToMap(developerAdmin.Username, developerAdmin.Password, developerAdmin.Nickname)); err != nil {
+			return fmt.Errorf("create developer admin: %w", err)
+		}
+		if err := facades.Orm().Query().Where("username", "developer").First(&developerAdmin); err != nil {
+			return fmt.Errorf("load developer admin: %w", err)
+		}
+		if developerAdmin.ID == 0 {
+			return fmt.Errorf("developer admin missing after create")
+		}
+		if !services.NewAdminServiceImpl(context.Background()).IsDeveloperAdmin(developerAdmin.ID) {
+			facades.Log().Warningf("developer admin seeded with id=%d, which is not in ADMIN_DEVELOPER_IDS; "+
+				"it gets no developer privileges and admin:reset-developer refuses it until the id is added", developerAdmin.ID)
+		}
 		// Print only to an operator running artisan. Seeds started by the server (platform
 		// tenant create / queued ops) would put the plain password in server logs, where
 		// nobody is waiting for it; the password is discarded and must be rotated via CLI.
 		if env.IsArtisan() {
-			fmt.Println("")
-			fmt.Println("============================================================")
-			fmt.Println("Developer admin created. Store this password now (shown once):")
-			fmt.Printf("  username: developer\n  password: %s\n", plainPassword)
-			fmt.Println("Rotate later: go run . artisan admin:reset-developer [--tenant=<tenant code>]")
-			fmt.Println("============================================================")
-			fmt.Println("")
+			// One write, labelled with the database: tenant:seed-all seeds tenants in
+			// parallel, and separate lines would interleave with no way to tell them apart.
+			fmt.Printf("\n============================================================\n"+
+				"Developer admin created. Store this password now (shown once):\n"+
+				"  database: %s\n  username: developer\n  password: %s\n"+
+				"Rotate later: go run . artisan admin:reset-developer [--tenant=<tenant code>]\n"+
+				"============================================================\n\n",
+				facades.Orm().DatabaseName(), plainPassword)
 			facades.Log().Infof("developer admin seeded id=%d (password printed to stdout once)", developerAdmin.ID)
 		} else {
 			facades.Log().Warningf("developer admin seeded id=%d with a random password that was not shown; "+

@@ -33,7 +33,9 @@ func init() {
 		},
 
 		"ignore_paths":    []string{"/favicon.ico"},
-		"ignore_commands": []string{},
+		// The command watcher stores arguments verbatim: keep commands that take a
+		// password on the command line out of goralens_entries.
+		"ignore_commands": []string{"admin:reset-developer", "platform:install", "tenant:create"},
 
 		"hidden": map[string]any{
 			"request_headers":     []string{"authorization", "cookie", "proxy-authorization", "x-csrf-token", "x-xsrf-token", "x-api-key"},
