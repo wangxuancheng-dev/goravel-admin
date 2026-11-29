@@ -87,8 +87,9 @@ func resetDeveloperPassword(bound context.Context, username, explicitPassword st
 		return "", fmt.Errorf("admin %q (id=%d) is not a developer admin (ADMIN_DEVELOPER_IDS)", username, admin.ID)
 	}
 
-	plain := strings.TrimSpace(explicitPassword)
-	if plain == "" {
+	// An explicit password is stored exactly as typed (no trimming); blank means generate.
+	plain := explicitPassword
+	if strings.TrimSpace(plain) == "" {
 		generated, err := services.GenerateComplexPasswordForPolicy(0, services.ResolvePasswordPolicy(bound))
 		if err != nil {
 			return "", err

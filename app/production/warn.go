@@ -40,6 +40,9 @@ func WarnInsecureDefaults() {
 	if facades.Config().GetBool("swagger.enabled", false) {
 		warn("SWAGGER_ENABLED=true — disable or protect in production")
 	}
+	if facades.Config().GetBool("goralens.enabled", false) {
+		warn("GORALENS_ENABLED=true — the debug recorder stores requests, SQL with bindings and command arguments in goralens_entries; development only")
+	}
 	if facades.Config().GetBool("app.enable_dev_tool", false) {
 		warn("APP_ENABLE_DEV_TOOL=true — code generator / form demo exposed")
 	}

@@ -8,7 +8,7 @@
 
 ## 启用
 
-1. 在 `.env` 中开启（`.env.example` 已默认写好）：
+1. 在本地 `.env` 中开启（`.env.example` 默认为 `false`）：
 
 ```env
 GORALENS_ENABLED=true
@@ -63,7 +63,7 @@ go run . artisan goralens:clear
 
 ## 生产环境
 
-- `config/goralens.go` 中 `enabled` 默认值为 `false`，`.env.production.example` 也显式设为 `false`。服务器 `.env` 不配置即为关闭，**请勿在生产开启**。
+- `config/goralens.go` 中 `enabled` 默认值为 `false`，`.env.example` 与 `.env.production.example` 也都设为 `false`。服务器 `.env` 不配置即为关闭，**请勿在生产开启**；`APP_ENV=production` 下开启时，启动日志会打出一条 `[production]` 警告。
 - 迁移对所有环境注册，生产中心库会有三张空表，不影响运行。
 - 该迁移为 landlord-only（见 `database/migrations/tenant_skip.go`），`tenant:migrate` 时在租户库上跳过，租户库不会建这三张表。
 - 关闭状态下不访问上述表，也不产生额外写入。

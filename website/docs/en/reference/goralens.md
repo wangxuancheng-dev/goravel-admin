@@ -8,7 +8,7 @@
 
 ## Enable
 
-1. Turn it on in `.env` (already set in `.env.example`):
+1. Turn it on in your local `.env` (`.env.example` ships it as `false`):
 
 ```env
 GORALENS_ENABLED=true
@@ -63,7 +63,7 @@ go run . artisan goralens:clear
 
 ## Production
 
-- `enabled` defaults to `false` in `config/goralens.go`, and `.env.production.example` sets it to `false` explicitly. Leaving it out of the server `.env` keeps it off. **Do not enable it in production.**
+- `enabled` defaults to `false` in `config/goralens.go`, and both `.env.example` and `.env.production.example` set it to `false`. Leaving it out of the server `.env` keeps it off. **Do not enable it in production**; with `APP_ENV=production` the server logs a `[production]` warning at startup when it is on.
 - The migration is registered for every environment, so the production landlord database gets three empty tables. This is harmless.
 - The migration is landlord-only (see `database/migrations/tenant_skip.go`): `tenant:migrate` skips it on tenant DBs, so tenant databases never get these tables.
 - While disabled, Goralens does not touch those tables or write anything.
