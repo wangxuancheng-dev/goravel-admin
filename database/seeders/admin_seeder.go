@@ -59,7 +59,16 @@ func (s *AdminSeeder) Run() error {
 	// first create and printed once (artisan only); rotate later with: artisan admin:reset-developer
 	var developerAdmin models.Admin
 	exists, _ = facades.Orm().Query().Model(&models.Admin{}).Where("username", "developer").Exists()
+	// username is unique across soft-deleted rows too: a deleted developer (possible when
+	// its id is missing from ADMIN_DEVELOPER_IDS, so it was not protected) would make the
+	// Create below fail every re-seed. Leave it deleted.
+	trashed := false
 	if !exists {
+		trashed, _ = facades.Orm().Query().WithTrashed().Model(&models.Admin{}).Where("username", "developer").Exists()
+	}
+	if trashed {
+		facades.Log().Warningf("developer admin is soft-deleted; not re-created (restore it, or remove the row, to seed it again)")
+	} else if !exists {
 		plainPassword, err := services.GenerateComplexPassword(0)
 		if err != nil {
 			return fmt.Errorf("generate developer password: %w", err)
@@ -179,6 +188,9 @@ func (s *AdminSeeder) Run() error {
 
 	// 关联超级管理员和超级角色（增量添加，不覆盖已有角色）
 	assignRole := func(adminID, roleID uint) {
+		if adminID == 0 || roleID == 0 {
+			return // account / role not present (e.g. soft-deleted developer)
+		}
 		count, err := facades.Orm().Query().Table("admin_role").Where("admin_id", adminID).Where("role_id", roleID).Count()
 		if err == nil && count == 0 {
 			_ = facades.Orm().Query().Table("admin_role").Create(map[string]any{"admin_id": adminID, "role_id": roleID})
@@ -194,8 +206,12 @@ func (s *AdminSeeder) Run() error {
 	var gmPosition models.Position
 	if hasPositionID && facades.Schema().HasTable("positions") {
 		if err := facades.Orm().Query().Where("code", "GM").First(&gmPosition); err == nil && gmPosition.ID > 0 {
-		_, _ = facades.Orm().Query().Model(&superAdmin).Update("position_id", gmPosition.ID)
-		_, _ = facades.Orm().Query().Model(&developerAdmin).Update("position_id", gmPosition.ID)
+		if superAdmin.ID > 0 {
+			_, _ = facades.Orm().Query().Model(&superAdmin).Update("position_id", gmPosition.ID)
+		}
+		if developerAdmin.ID > 0 {
+			_, _ = facades.Orm().Query().Model(&developerAdmin).Update("position_id", gmPosition.ID)
+		}
 		}
 	}
 
