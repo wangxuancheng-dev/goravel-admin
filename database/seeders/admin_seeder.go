@@ -91,14 +91,16 @@ func (s *AdminSeeder) Run() error {
 		// tenant create / queued ops) would put the plain password in server logs, where
 		// nobody is waiting for it; the password is discarded and must be rotated via CLI.
 		if env.IsArtisan() {
-			// One write, labelled with the database: tenant:seed-all seeds tenants in
+			// One write, labelled with the connection: tenant:seed-all seeds tenants in
 			// parallel, and separate lines would interleave with no way to tell them apart.
+			// The connection is tenant_<id> on tenant seeds; the database name alone is
+			// shared by every tenant under PostgreSQL schema isolation.
 			fmt.Printf("\n============================================================\n"+
 				"Developer admin created. Store this password now (shown once):\n"+
-				"  database: %s\n  username: developer\n  password: %s\n"+
-				"Rotate later: go run . artisan admin:reset-developer [--tenant=<tenant code>]\n"+
+				"  connection: %s (database: %s)\n  username: developer\n  password: %s\n"+
+				"Rotate later: go run . artisan admin:reset-developer [--tenant=<tenant code or id>]\n"+
 				"============================================================\n\n",
-				facades.Orm().DatabaseName(), plainPassword)
+				facades.Orm().Name(), facades.Orm().DatabaseName(), plainPassword)
 			facades.Log().Infof("developer admin seeded id=%d (password printed to stdout once)", developerAdmin.ID)
 		} else {
 			facades.Log().Warningf("developer admin seeded id=%d with a random password that was not shown; "+
