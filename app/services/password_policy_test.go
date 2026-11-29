@@ -201,3 +201,27 @@ func TestMatchSensitiveConfirm(t *testing.T) {
 		}
 	})
 }
+
+func TestGenerateComplexPasswordForPolicy(t *testing.T) {
+	policy := PasswordPolicy{
+		MinLength:      8,
+		RequireLetter:  true,
+		RequireNumber:  true,
+		RequireSpecial: true,
+	}
+	for i := 0; i < 20; i++ {
+		password, err := GenerateComplexPasswordForPolicy(0, policy)
+		if err != nil {
+			t.Fatalf("generate: %v", err)
+		}
+		if len(password) < 12 {
+			t.Fatalf("want length >= 12, got %d (%q)", len(password), password)
+		}
+		if err := ValidatePasswordAgainstPolicy(password, policy); err != nil {
+			t.Fatalf("policy: %v password=%q", err, password)
+		}
+		if err := ValidateAccountPassword(password, "developer", policy); err != nil {
+			t.Fatalf("account: %v password=%q", err, password)
+		}
+	}
+}

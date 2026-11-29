@@ -66,6 +66,7 @@ func (kernel *Kernel) Commands() []console.Command {
 		&commands.FillLoginLocations{},
 		&commands.ClearChunks{},
 		&commands.CreateToken{},
+		&commands.AdminResetDeveloper{},
 		&commands.QueueStats{},
 		&commands.QueueClear{},
 		&commands.QueuePeek{},

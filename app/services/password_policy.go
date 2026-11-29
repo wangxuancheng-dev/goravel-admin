@@ -2,6 +2,9 @@ package services
 
 import (
 	"context"
+	"crypto/rand"
+	"fmt"
+	"math/big"
 	"strconv"
 	"strings"
 	"unicode"
@@ -226,4 +229,103 @@ func passwordContainsUsername(password, username string) bool {
 	}
 	p := strings.ToLower(password)
 	return strings.Contains(p, u) || strings.Contains(leetReplacer.Replace(p), u)
+}
+
+const defaultComplexPasswordLength = 24
+
+// Ambiguous lookalikes (0/O, 1/l/I) omitted for safer copy/paste.
+const (
+	passwordUpper   = "ABCDEFGHJKLMNPQRSTUVWXYZ"
+	passwordLower   = "abcdefghijkmnopqrstuvwxyz"
+	passwordDigits  = "23456789"
+	passwordSpecial = "!@#$%^&*-_=+"
+)
+
+// GenerateComplexPassword returns a crypto-random password that satisfies the
+// default login_security policy (letter / number / special as configured).
+// length <= 0 uses 24; the result is at least max(12, policy.MinLength).
+func GenerateComplexPassword(length int) (string, error) {
+	return GenerateComplexPasswordForPolicy(length, DefaultPasswordPolicy())
+}
+
+// GenerateComplexPasswordForPolicy builds a random password for the given policy.
+func GenerateComplexPasswordForPolicy(length int, policy PasswordPolicy) (string, error) {
+	if policy.MinLength < 1 {
+		policy.MinLength = 8
+	}
+	if length <= 0 {
+		length = defaultComplexPasswordLength
+	}
+	if length < policy.MinLength {
+		length = policy.MinLength
+	}
+	if length < 12 {
+		length = 12
+	}
+
+	var pools []string
+	all := passwordUpper + passwordLower
+	if policy.RequireLetter {
+		pools = append(pools, passwordUpper, passwordLower)
+	}
+	if policy.RequireNumber {
+		pools = append(pools, passwordDigits)
+		all += passwordDigits
+	}
+	if policy.RequireSpecial {
+		pools = append(pools, passwordSpecial)
+		all += passwordSpecial
+	}
+	if len(pools) == 0 {
+		pools = append(pools, passwordUpper, passwordLower, passwordDigits, passwordSpecial)
+		all = passwordUpper + passwordLower + passwordDigits + passwordSpecial
+	}
+
+	const maxTries = 32
+	for try := 0; try < maxTries; try++ {
+		chars := make([]byte, 0, length)
+		for _, pool := range pools {
+			c, err := randomCharFrom(pool)
+			if err != nil {
+				return "", err
+			}
+			chars = append(chars, c)
+		}
+		for len(chars) < length {
+			c, err := randomCharFrom(all)
+			if err != nil {
+				return "", err
+			}
+			chars = append(chars, c)
+		}
+		if err := shuffleBytes(chars); err != nil {
+			return "", err
+		}
+		password := string(chars)
+		if err := ValidatePasswordAgainstPolicy(password, policy); err != nil {
+			continue
+		}
+		return password, nil
+	}
+	return "", fmt.Errorf("failed to generate a policy-compliant password")
+}
+
+func randomCharFrom(alphabet string) (byte, error) {
+	n, err := rand.Int(rand.Reader, big.NewInt(int64(len(alphabet))))
+	if err != nil {
+		return 0, err
+	}
+	return alphabet[n.Int64()], nil
+}
+
+func shuffleBytes(b []byte) error {
+	for i := len(b) - 1; i > 0; i-- {
+		n, err := rand.Int(rand.Reader, big.NewInt(int64(i+1)))
+		if err != nil {
+			return err
+		}
+		j := int(n.Int64())
+		b[i], b[j] = b[j], b[i]
+	}
+	return nil
 }

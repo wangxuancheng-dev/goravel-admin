@@ -1,9 +1,12 @@
 package seeders
 
 import (
+	"fmt"
+
 	"github.com/goravel/framework/facades"
 
 	"goravel/app/models"
+	"goravel/app/services"
 )
 
 type AdminSeeder struct {
@@ -50,11 +53,19 @@ func (s *AdminSeeder) Run() error {
 		_ = facades.Orm().Query().Where("username", "admin").First(&superAdmin)
 	}
 
-	// 创建开发者管理员（受保护，不显示在列表中）
+	// Developer admin (protected / hidden from admin list). Password is random on
+	// first create and printed once; rotate later with: artisan admin:reset-developer
 	var developerAdmin models.Admin
 	exists, _ = facades.Orm().Query().Model(&models.Admin{}).Where("username", "developer").Exists()
 	if !exists {
-		developerPassword, _ := facades.Hash().Make("developer123")
+		plainPassword, err := services.GenerateComplexPassword(0)
+		if err != nil {
+			return fmt.Errorf("generate developer password: %w", err)
+		}
+		developerPassword, err := facades.Hash().Make(plainPassword)
+		if err != nil {
+			return fmt.Errorf("hash developer password: %w", err)
+		}
 		developerAdmin = models.Admin{
 			Username: "developer",
 			Password: developerPassword,
@@ -63,6 +74,14 @@ func (s *AdminSeeder) Run() error {
 		}
 		_ = facades.Orm().Query().Table("admins").Create(adminToMap(developerAdmin.Username, developerAdmin.Password, developerAdmin.Nickname))
 		_ = facades.Orm().Query().Where("username", "developer").First(&developerAdmin)
+		fmt.Println("")
+		fmt.Println("============================================================")
+		fmt.Println("Developer admin created. Store this password now (shown once):")
+		fmt.Printf("  username: developer\n  password: %s\n", plainPassword)
+		fmt.Println("Rotate later: go run . artisan admin:reset-developer --tenant={code}")
+		fmt.Println("============================================================")
+		fmt.Println("")
+		facades.Log().Infof("developer admin seeded id=%d (password printed to stdout once)", developerAdmin.ID)
 	} else {
 		_ = facades.Orm().Query().Where("username", "developer").First(&developerAdmin)
 	}
