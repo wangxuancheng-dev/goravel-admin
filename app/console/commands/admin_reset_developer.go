@@ -25,7 +25,7 @@ func (r *AdminResetDeveloper) Signature() string {
 }
 
 func (r *AdminResetDeveloper) Description() string {
-	return "Reset the developer admin password (random by default; prints once; revokes tokens)"
+	return "Reset the developer admin password (random by default; prints once; revokes tokens; clears login lockout)"
 }
 
 func (r *AdminResetDeveloper) Extend() command.Extend {
@@ -102,5 +102,8 @@ func resetDeveloperPassword(bound context.Context, username, explicitPassword st
 	if err := svc.ResetPasswordWithMustChange(admin.ID, plain, false); err != nil {
 		return "", err
 	}
+	// A reset is usually how a locked-out operator gets back in: lift login lockouts
+	// from before now (later failures still lock), as platform support unlock does.
+	services.NewLoginLockoutService(bound).UnlockUsername(admin.Username)
 	return plain, nil
 }

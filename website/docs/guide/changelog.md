@@ -35,7 +35,7 @@
 - 🐛 创建订单的防重复提交锁此前从未生效（同一 `request_id` 并发提交会生成多张订单），改为原子加锁
 - 🔒 模型状态 / 开关字段去掉 gorm `default:1/true`：gorm 会在 INSERT 前把 0/false 换成默认值，导致新建时选的「禁用 / 私有 / 不公开 / 失败」全部存成了相反值。受影响：管理员、会员、角色、权限、菜单、部门、岗位、字典、附件分类、黑白名单的状态；**附件的私有（文档类附件默认私有，实际全部公开，可免登录经 `/api/public/files/{id}` 访问）**；操作日志 / 平台操作日志的失败状态；套餐不公开、功能状态、entitlement 覆盖 `pinned=false`；租户自定义存储关闭 SSL；货币小数位 0（如日元）。新增 `app/models/default_tag_test.go` 防止再犯。**升级注意**：已入库的数据不会自动修正，建议检查附件的 `is_public`，以及新建时本应禁用的管理员 / 会员
 - 🐛 代码生成器的 service 预览此前报错（预览自带的模板数据与生成逻辑不同步），现改为预览直接走生成逻辑，内容即保存后的文件；简单模块下不单独生成的 React 表格配置 / 表单弹窗，预览改为说明而非渲染一个不会写出的文件
-- 🔒 开发者管理员 `developer` 不再使用固定密码 `developer123`：首次 seed 生成随机强密码，仅在 artisan 命令行中打印一次（平台后台开户等服务端 seed 不打印，避免明文进日志）；新增 `admin:reset-developer [--tenant=<code>]` 重置密码（仅限 `ADMIN_DEVELOPER_IDS` 中的账号，同时踢下线）。**升级注意**：已有部署的 `developer` 仍是 `developer123`，请对每个租户执行一次 `admin:reset-developer`
+- 🔒 开发者管理员 `developer` 不再使用固定密码 `developer123`：首次 seed 生成随机强密码，仅在 artisan 命令行中打印一次（平台后台开户等服务端 seed 不打印，避免明文进日志）；新增 `admin:reset-developer [--tenant=<code>]` 重置密码（仅限 `ADMIN_DEVELOPER_IDS` 中的账号，同时踢下线并解除登录锁定）。**升级注意**：已有部署的 `developer` 仍是 `developer123`，请对每个租户执行一次 `admin:reset-developer`
 - 🔒 Goralens 的命令记录会把命令行参数原样写入 `goralens_entries`：`admin:reset-developer`、`platform:install`、`tenant:create` 的 `--password` 因此会明文入库，现已加入 `ignore_commands`。`.env.example` 中 `GORALENS_ENABLED` 改为默认 `false`，`APP_ENV=production` 下开启会打启动警告。**升级注意**：若开启 Goralens 时带 `--password` 跑过上述命令，执行 `artisan goralens:clear` 并更换相应密码
 
 ## [1.0.0] - 2024-12-25
