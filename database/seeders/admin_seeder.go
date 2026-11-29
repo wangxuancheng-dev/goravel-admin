@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/goravel/framework/facades"
+	"github.com/goravel/framework/support/env"
 
 	"goravel/app/models"
 	"goravel/app/services"
@@ -54,7 +55,7 @@ func (s *AdminSeeder) Run() error {
 	}
 
 	// Developer admin (protected / hidden from admin list). Password is random on
-	// first create and printed once; rotate later with: artisan admin:reset-developer
+	// first create and printed once (artisan only); rotate later with: artisan admin:reset-developer
 	var developerAdmin models.Admin
 	exists, _ = facades.Orm().Query().Model(&models.Admin{}).Where("username", "developer").Exists()
 	if !exists {
@@ -74,14 +75,22 @@ func (s *AdminSeeder) Run() error {
 		}
 		_ = facades.Orm().Query().Table("admins").Create(adminToMap(developerAdmin.Username, developerAdmin.Password, developerAdmin.Nickname))
 		_ = facades.Orm().Query().Where("username", "developer").First(&developerAdmin)
-		fmt.Println("")
-		fmt.Println("============================================================")
-		fmt.Println("Developer admin created. Store this password now (shown once):")
-		fmt.Printf("  username: developer\n  password: %s\n", plainPassword)
-		fmt.Println("Rotate later: go run . artisan admin:reset-developer --tenant={code}")
-		fmt.Println("============================================================")
-		fmt.Println("")
-		facades.Log().Infof("developer admin seeded id=%d (password printed to stdout once)", developerAdmin.ID)
+		// Print only to an operator running artisan. Seeds started by the server (platform
+		// tenant create / queued ops) would put the plain password in server logs, where
+		// nobody is waiting for it; the password is discarded and must be rotated via CLI.
+		if env.IsArtisan() {
+			fmt.Println("")
+			fmt.Println("============================================================")
+			fmt.Println("Developer admin created. Store this password now (shown once):")
+			fmt.Printf("  username: developer\n  password: %s\n", plainPassword)
+			fmt.Println("Rotate later: go run . artisan admin:reset-developer [--tenant=<tenant code>]")
+			fmt.Println("============================================================")
+			fmt.Println("")
+			facades.Log().Infof("developer admin seeded id=%d (password printed to stdout once)", developerAdmin.ID)
+		} else {
+			facades.Log().Warningf("developer admin seeded id=%d with a random password that was not shown; "+
+				"set one with: go run . artisan admin:reset-developer [--tenant=<tenant code>]", developerAdmin.ID)
+		}
 	} else {
 		_ = facades.Orm().Query().Where("username", "developer").First(&developerAdmin)
 	}

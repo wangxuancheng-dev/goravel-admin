@@ -36,12 +36,12 @@ func (r *AdminResetDeveloper) Extend() command.Extend {
 			&command.StringFlag{
 				Name:    "password",
 				Aliases: []string{"p"},
-				Usage:   "optional explicit password; omit to generate a random complex one",
+				Usage:   "optional explicit password (stays in shell history); omit to generate a random complex one",
 			},
 			&command.StringFlag{
 				Name:  "username",
 				Value: "developer",
-				Usage: "developer username to reset (default: developer)",
+				Usage: "developer username to reset; must be in ADMIN_DEVELOPER_IDS (default: developer)",
 			},
 		},
 	}
@@ -74,8 +74,17 @@ func (r *AdminResetDeveloper) Handle(ctx console.Context) error {
 
 func resetDeveloperPassword(bound context.Context, username, explicitPassword string) (string, error) {
 	var admin models.Admin
-	if err := appfacades.OrmQuery(bound).Where("username", username).First(&admin); err != nil || admin.ID == 0 {
+	if err := appfacades.OrmQuery(bound).Where("username", username).First(&admin); err != nil {
+		return "", fmt.Errorf("look up admin %q: %w", username, err)
+	}
+	if admin.ID == 0 {
 		return "", fmt.Errorf("admin username %q not found", username)
+	}
+	svc := services.NewAdminServiceImpl(bound)
+	// Only developer accounts: other admins (super admin included) are reset from the UI,
+	// which keeps the forced password change.
+	if !svc.IsDeveloperAdmin(admin.ID) {
+		return "", fmt.Errorf("admin %q (id=%d) is not a developer admin (ADMIN_DEVELOPER_IDS)", username, admin.ID)
 	}
 
 	plain := strings.TrimSpace(explicitPassword)
@@ -87,12 +96,10 @@ func resetDeveloperPassword(bound context.Context, username, explicitPassword st
 		plain = generated
 	}
 
-	if err := services.NewAdminServiceImpl(bound).ResetPassword(admin.ID, plain); err != nil {
-		return "", err
-	}
 	// CLI operator just chose/received the password; do not force another change on login.
-	if _, err := appfacades.OrmQuery(bound).Model(&admin).Update("must_change_password", 0); err != nil {
-		return "", fmt.Errorf("clear must_change_password: %w", err)
+	// One save, so a failure never leaves a new password in the DB that was not printed.
+	if err := svc.ResetPasswordWithMustChange(admin.ID, plain, false); err != nil {
+		return "", err
 	}
 	return plain, nil
 }

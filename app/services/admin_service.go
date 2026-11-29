@@ -401,6 +401,12 @@ func (s *AdminServiceImpl) UpdateOwnPassword(adminID uint, oldPassword, newPassw
 
 // ResetPassword resets a target admin password and revokes all of their sessions.
 func (s *AdminServiceImpl) ResetPassword(adminID uint, newPassword string) error {
+	return s.ResetPasswordWithMustChange(adminID, newPassword, true)
+}
+
+// ResetPasswordWithMustChange is ResetPassword with control over the forced-change flag,
+// written in the same save as the password (CLI resets hand the password to the operator).
+func (s *AdminServiceImpl) ResetPasswordWithMustChange(adminID uint, newPassword string, mustChange bool) error {
 	adminModel, err := s.GetByID(adminID, false, false)
 	if err != nil {
 		return err
@@ -413,7 +419,10 @@ func (s *AdminServiceImpl) ResetPassword(adminID uint, newPassword string) error
 		return apperrors.ErrPasswordEncryptFailed.WithError(err)
 	}
 	adminModel.Password = hashedPassword
-	adminModel.MustChangePassword = 1
+	adminModel.MustChangePassword = 0
+	if mustChange {
+		adminModel.MustChangePassword = 1
+	}
 	if err := s.Update(adminModel); err != nil {
 		return err
 	}
@@ -660,6 +669,16 @@ func (s *AdminServiceImpl) GetProtectedAdminIDs() map[uint]bool {
 		allProtectedIDs[did] = true
 	}
 	return allProtectedIDs
+}
+
+// IsDeveloperAdmin reports whether id is listed in admin.developer_ids (ADMIN_DEVELOPER_IDS).
+func (s *AdminServiceImpl) IsDeveloperAdmin(id uint) bool {
+	for _, did := range s.parseProtectedIDs(facades.Config().GetString("admin.developer_ids", "2")) {
+		if did == id {
+			return true
+		}
+	}
+	return false
 }
 
 // parseProtectedIDs 解析受保护的管理员ID字符串（支持逗号分隔）
