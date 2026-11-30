@@ -13,7 +13,7 @@ func ProductionCommandsAllowlist(allowMaintenance bool) []string {
 		"about", "list", "key:generate",
 		"schedule:*", "queue:*", "migrate*",
 		"db:*", "cache:*", "config:*", "lang:*",
-		"app:*", "order:*", "payment:*", "search:*", "token:*",
+		"admin:*", "app:*", "order:*", "payment:*", "search:*", "token:*",
 		"tenant:*", "platform:*",
 		"activity:*", "flexible-schedule:*", "login_log:*", "operation_log:*",
 	}
