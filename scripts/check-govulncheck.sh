@@ -11,6 +11,13 @@ ALLOW=(
   # otellog.Value API) — bump with the framework.
   GO-2026-6508
   GO-2026-6615
+  # Fixed in otel/otel-sdk/otel-trace v1.47.0, but otel v1.47.0 requires otel/log v1.47.0, which
+  # has the same otellog.Value break as above — bump with the framework.
+  # 6975 (baggage parsing allocation): request headers are only parsed for baggage when
+  #   OTEL_PROPAGATORS includes "baggage"; the default is "tracecontext". Don't enable it until fixed.
+  # 6974 (attribute length limit bypass via U+FFFD): only affects span attribute truncation.
+  GO-2026-6974
+  GO-2026-6975
 )
 
 GOVULNCHECK="${GOVULNCHECK:-govulncheck}"
